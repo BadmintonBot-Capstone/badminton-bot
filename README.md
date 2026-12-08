@@ -192,5 +192,5 @@ fit_alpha.py           → (optional) re-fit drag coefficient to local data
 
 ## Not in the repo
 
-- `shuttlecock_trajectory_dataset/`: 247 trajectories at 120 FPS with Vicon ground truth (3.6 cm mean error). Each has stereo video, 2D annotations, a 3D CSV and camera configs. Ask a team member for access.
+- `shuttlecock_trajectory_dataset/`: 247 trajectories at 120 FPS with Vicon ground truth (3.6 cm mean error). Each has stereo video, 2D annotations, a 3D CSV and camera configs. Sourced from: https://github.com/cayang0802/trajectory-modeling
 - `build/`: CMake output.
