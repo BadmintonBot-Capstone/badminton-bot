@@ -5,11 +5,122 @@ results, so a calibration can be checked or redone later. The YAML files sit nex
 
 ---
 
+## 2026-12-04: close-ups, checked with mrcal (active)
+
+**Status:** **`config/calibration.yaml`** = `config/calibration_2026-12-04_opencv5.yaml` (OpenCV, 5 distortion
+coefficients). The 2026-10-02 calibration it replaces is `config/calibration_before_2026-11-25.yaml` (identical to the
+old `calibration.yaml`). Not yet checked against LEDs at tape-measured distances on the current rig.
+
+**Use the intrinsics from here on;** later calibrations need only new extrinsics (below) while focus, aperture, the
+lens mounting and the image format (full 1920 x 1200, no binning or ROI) stay as they are.
+
+### Rig and board
+
+Same rig, cameras, mounting and board as 2026-11-25 (cameras on their sides, baseline about 62 cm, ChArUco 8 x 5,
+47.88 mm squares, 28 inner corners). The cross-check below shows the rig had not moved since the 2026-11-25 pairs.
+
+### Capture
+
+`capture_calibration_lens` (changed 2026-12-04: one shot number for both cameras, `lens_left_NNN.png` /
+`lens_right_NNN.png`; a camera's image is saved with >= 12 corners, or >= 6 when the other camera qualified; shots.csv
+lists every shot; numbering continues in an existing folder). Default exposure 8333 us, 12 dB; run with a low `--fps`
+(e.g. 5) so the preview does not lag (frames queue up when detection is slower than the frame rate).
+
+| Data | Shots | Images | Pairs |
+|---|---|---|---|
+| `data/calibration_261204/` | 351 | 217 left, 234 right | 100 shots with both (94 used for R, T) |
+
+Close-ups of each camera on its own (closest sharp distance, tilted, covering the edges; distance not recorded), then
+boards about 1.7-4.5 m away seen by both. Coverage: 3 of 60 tiles (192 x 200 px) empty per camera; the strip x > ~1760
+of the raw image (the top of the counter-clockwise view) and the outer 50-100 px are thin.
+
+### Commands
+
+```
+.\build\Release\capture_calibration_lens.exe --config config\ --output data\calibration_261204 --fps 5
+python tools\stereo_calibrate_lens.py --shots data\calibration_261204 config\calibration_2026-12-04_opencv5.yaml
+python tools\mrcal_corners.py data\calibration_261204                      # corners.vnl for mrcal
+# in WSL, from the capture folder:
+mrcal-calibrate-cameras --corners-cache corners.vnl --lensmodel LENSMODEL_OPENCV8 --focal 2260 \
+  --object-spacing 0.04788 --object-width-n 7 --object-height-n 4 --outdir mrcal 'lens_left_*.png' 'lens_right_*.png'
+python tools\mrcal_to_opencv.py <camera-0.cameramodel> <camera-1.cameramodel> config\calibration_2026-12-04_mrcal.yaml
+```
+
+### Results (active: OpenCV 5 coefficients)
+
+| | Camera 1 (primary) | Camera 2 (secondary) |
+|---|---|---|
+| Images in the lens fit | 217 | 213 (21 with < 12 corners left out) |
+| Lens fit RMS | 0.314 px | 0.333 px |
+| fx, fy | 2341.6, 2344.5 px | 2362.7, 2365.0 px |
+| cx, cy | 986.5, 638.8 px | 998.2, 601.0 px |
+| D (k1 k2 p1 p2 k3) | -0.0883 0.4939 0.0054 0.0022 -0.4997 | -0.0742 0.2611 0.0020 0.0005 0.4063 |
+
+| Stereo | |
+|---|---|
+| Stereo RMS | 0.245 px |
+| T | (-12.4, -615.9, 13.4) mm, \|T\| = 616.2 mm |
+| Rotation between the cameras | 4.87 deg |
+| Rectification | vertical; rectified focal length 2768.5 px |
+| Epipolar error on the board pairs | median 0.18 px, 95% 0.49 px |
+
+### mrcal check (`data/calibration_261204/mrcal/`, LENSMODEL_OPENCV8, joint fit)
+
+- RMS 0.2 px, worst 1.1 px, 5 real outliers (mrcal counts the 1945 unseen ChArUco corners as outliers too); board warp
+  < 0.2 mm. Residual magnitude and direction maps show no systematic pattern where there is data (camera 2's right side
+  slightly larger but not one direction): OPENCV8 / 5 coefficients are enough for these lenses.
+- Projection uncertainty at 4.5 m: 0.17 px at the centre, 0.3 px at the border, up to 0.63 px in the thin x > 1760
+  strip; about 6 mm (0.13%) of depth typically at 4.5 m.
+- `calibration_2026-12-04_mrcal.yaml` (mrcal lenses and extrinsics) agrees with the active file: T within 2 mm, rotation
+  0.62 deg (mostly camera 1's cy, 621 vs 639, traded against rotation), lens shapes within 1.3-1.7 px after removing a
+  common rotation; epipolar error 0.15 px against 0.18.
+- OpenCV's 8-coefficient rational model (`--rational`) diverged on these shots (numerator and denominator coefficients
+  in the hundreds to thousands, cancelling, the denominator reaching zero just outside the image) and the stereo fit
+  failed (baseline 2.7 m); mrcal's regularisation keeps the same model small. Use 5 coefficients with OpenCV.
+
+### Cross-check against 2026-11-25
+
+| 2026-11-25 board pairs, fitted with | Per-camera RMS | Stereo RMS | T (mm) | Rotation |
+|---|---|---|---|---|
+| 2026-11-25 lenses | 0.218 / 0.247 | 0.61 | (-14.8, -616.0, 51.4) | 4.00 deg |
+| 2026-12-04 lenses | 0.227 / 0.250 | 0.31 | (-13.2, -616.1, 16.5) | 4.94 deg |
+
+The 2026-11-25 pairs give the 2026-12-04 extrinsics again (within about 3 mm and 0.1 deg) with the new lenses: the rig
+did not move; the 51 mm and the 0.7 deg of the 11-25 calibration came from its lens fit (camera 1 fx 2263 against
+2342, cy 562 against 639; the 2026-10-02 fit had fx 2321, cy 623). The far pairs alone cannot tell the lenses apart
+(0.22 vs 0.23 px), which is why the 11-25 lenses fitted them well and still were wrong; the 11-25 lenses fit the
+2026-12-04 close-ups worse (0.39 / 0.36 px).
+
+### Still open
+
+- The 2026-11-25 LED clips with the new calibration: depth +1.7% (was -2.5%), red-blue spacing +1.5%, front-back
+  spacing +5%, and every LED match still 2.5-2.7 px off its epipolar line (0.15-0.18 px for the board corners). With the
+  rig unchanged, that points at the LED centroids (e.g. the frosted domes giving each camera a different centroid), not
+  the calibration. Next: new LED clips at tape-measured distances, robot and LED pair.
+- `src/core/stereo.cpp`, `analysis/leds_depth.py` and the C++ tools that rectify (`realtime`, `capture_trajectories`,
+  `depth_verify`) assume a side by side pair; this calibration rectifies vertically (see 2026-11-25).
+  `analysis/flight_common.py` and `flight_label.py` now read the 2026-10-02 calibration their recordings and labels were
+  made with.
+
+### Later calibrations: extrinsics only
+
+Take 30-50 shots seen by both cameras (1.7-4.5 m, tilted, spread over the shared view) **plus a few close-ups near the
+image edges** for each camera, then:
+
+```
+python tools\stereo_calibrate_lens.py --shots <shot_dir> <output.yaml> --intrinsics-from config\calibration_2026-12-04_opencv5.yaml
+```
+
+The lenses are held fixed and only R, T are fitted. Each camera's RMS with the fixed lens should stay about 0.31 / 0.33
+px; clearly more (say > 0.5 px) means a lens changed and needs a full calibration. Far boards alone cannot show that.
+
+---
+
 ## 2026-11-25: cameras on their sides, lenses from their own shots
 
-**Status:** done, saved as `config/calibration_2026-11-25_lens.yaml`. **Not yet copied to `config/calibration.yaml`**
-(that is still the 2026-10-02 calibration, also backed up as `config/calibration_before_2026-11-25.yaml`). Check it
-against LEDs at tape-measured distances before relying on it.
+**Status:** superseded by 2026-12-04. Its lens fit was wrong (camera 1 fx about 3.5% short, cy 77 px off; see the
+2026-12-04 cross-check), which also put 39 mm into T. Saved as `config/calibration_2026-11-25_lens.yaml`; never copied to
+`config/calibration.yaml`.
 
 ### Rig
 

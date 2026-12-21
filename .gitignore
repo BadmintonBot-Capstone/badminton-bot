@@ -9,3 +9,6 @@ build/
 
 # Python caches
 __pycache__/
+
+# Calibration images (kept locally, too large for GitHub)
+data/calibration*/**/*.png

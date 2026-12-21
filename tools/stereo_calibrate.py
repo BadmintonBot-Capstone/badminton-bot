@@ -113,10 +113,16 @@ def main():
         M1, D1, M2, D2, image_size, R, T, alpha=0
     )
 
+    # The baseline is |T| whatever the rig's orientation. stereoRectify puts it in P2[0,3] for a side by side rig and in
+    # P2[1,3] when the cameras sit one above the other in the image (a rig with both cameras on their sides).
     focal = P1[0, 0]
-    baseline = abs(P2[0, 3]) / focal
-    print(f"Focal length: {focal:.1f} px")
-    print(f"Baseline:     {baseline * 1000:.1f} mm")
+    baseline = float(np.linalg.norm(T))
+    vertical = abs(P2[1, 3]) > abs(P2[0, 3])
+    angle = float(np.degrees(np.linalg.norm(cv2.Rodrigues(R)[0])))
+    print(f"Focal length: {focal:.1f} px (rectified)")
+    print(f"Baseline:     {baseline * 1000:.1f} mm (|T|; T = {', '.join(f'{v * 1000:.1f}' for v in T.ravel())} mm)")
+    print(f"Rotation between the cameras: {angle:.2f} deg")
+    print(f"Rectified:    {'vertically (disparity along y)' if vertical else 'horizontally (disparity along x)'}")
 
     # Save.
     fs = cv2.FileStorage(output_path, cv2.FileStorage_WRITE)
